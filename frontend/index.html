@@ -95,7 +95,15 @@
           <section class="workspace-card">
             <div class="workspace-header">
               <div><h2>Входящие обращения</h2><p id="list-caption">Загрузка списка…</p></div>
-              <div class="list-tools"><span class="live-indicator"><span></span> Актуальные данные</span></div>
+              <div class="list-tools">
+                <span class="live-indicator"><span></span> Актуальные данные</span>
+                <input id="csv-file-input" class="is-hidden" type="file" accept=".csv,text/csv" />
+                <button class="button button-secondary csv-import-button" id="csv-import-button" type="button">Импорт CSV</button>
+              </div>
+            </div>
+            <div class="csv-import-area">
+              <p class="csv-import-hint">CSV до 5 МБ, не более 1000 строк. Нужна колонка <code>message</code>; <code>customer_name</code> необязательна.</p>
+              <div class="csv-import-report is-hidden" id="csv-import-report" role="status" aria-live="polite"></div>
             </div>
             <div class="inquiry-workspace">
               <div class="inquiry-list-column">

@@ -4,6 +4,7 @@ import {
   getBusinessProfile,
   getInquiries,
   getInquiry,
+  importInquiriesCsv,
   updateBusinessProfile,
 } from "./api.js";
 
@@ -17,6 +18,9 @@ const elements = {
   profileForm: document.querySelector("#profile-form"),
   profileMessage: document.querySelector("#profile-message"),
   saveProfileButton: document.querySelector("#save-profile-button"),
+  csvFileInput: document.querySelector("#csv-file-input"),
+  csvImportButton: document.querySelector("#csv-import-button"),
+  csvImportReport: document.querySelector("#csv-import-report"),
 };
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
@@ -253,6 +257,62 @@ async function loadInquiries({ keepSelection = true } = {}) {
   }
 }
 
+function renderCsvImportReport(result) {
+  const report = elements.csvImportReport;
+  report.replaceChildren();
+  report.classList.remove("is-hidden", "is-error");
+  report.append(
+    node(
+      "div",
+      "",
+      `Импортировано: ${result.imported_count}. Пропущено: ${result.skipped_count}.`,
+    ),
+  );
+  if (result.errors.length) {
+    const list = node("ul");
+    for (const error of result.errors) {
+      list.append(node("li", "", `Строка ${error.row_number}: ${error.reason}`));
+    }
+    report.append(list);
+  }
+}
+
+async function handleCsvImport() {
+  const file = elements.csvFileInput.files?.[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".csv")) {
+    elements.csvImportReport.replaceChildren(node("span", "", "Выберите файл с расширением .csv."));
+    elements.csvImportReport.classList.remove("is-hidden");
+    elements.csvImportReport.classList.add("is-error");
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    elements.csvImportReport.replaceChildren(node("span", "", "Размер файла не должен превышать 5 МБ."));
+    elements.csvImportReport.classList.remove("is-hidden");
+    elements.csvImportReport.classList.add("is-error");
+    return;
+  }
+
+  elements.csvImportButton.disabled = true;
+  elements.csvImportButton.textContent = "Импортируем…";
+  elements.csvImportReport.classList.add("is-hidden");
+  try {
+    const result = await importInquiriesCsv(file);
+    renderCsvImportReport(result);
+    await loadInquiries();
+  } catch (error) {
+    elements.csvImportReport.replaceChildren(
+      node("span", "", error.message || "Не удалось импортировать CSV-файл."),
+    );
+    elements.csvImportReport.classList.remove("is-hidden");
+    elements.csvImportReport.classList.add("is-error");
+  } finally {
+    elements.csvImportButton.disabled = false;
+    elements.csvImportButton.textContent = "Импорт CSV";
+    elements.csvFileInput.value = "";
+  }
+}
+
 async function openInquiry(inquiryId, { refresh = true } = {}) {
   state.selectedInquiryId = inquiryId;
   renderInquiryList();
@@ -357,6 +417,8 @@ function initialize() {
   const today = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" });
   document.querySelector("#today-label").textContent = today.format(new Date());
   document.querySelector("#refresh-button").addEventListener("click", () => loadInquiries());
+  elements.csvImportButton.addEventListener("click", () => elements.csvFileInput.click());
+  elements.csvFileInput.addEventListener("change", handleCsvImport);
   document.querySelectorAll(".nav-link").forEach((link) => {
     link.addEventListener("click", () => switchPage(link.dataset.page));
   });

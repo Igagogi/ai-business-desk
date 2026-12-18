@@ -82,6 +82,13 @@ h1 { margin-bottom: 7px; font-family: Manrope, sans-serif; font-size: clamp(27px
 .workspace-header { display: flex; min-height: 73px; align-items: center; justify-content: space-between; padding: 15px 20px; border-bottom: 1px solid #edf0f4; }
 .workspace-header h2 { margin: 0 0 4px; font-family: Manrope, sans-serif; font-size: 15px; font-weight: 700; }
 .workspace-header p { margin: 0; color: #78869a; font-size: 11px; }
+.list-tools { display: flex; align-items: center; gap: 12px; }
+.csv-import-area { padding: 0 20px; }
+.csv-import-hint { margin: 10px 0; color: #718097; font-size: 11px; }
+.csv-import-hint code { color: #53627a; }
+.csv-import-report { margin: 0 0 12px; padding: 11px 13px; border: 1px solid #e1e7ef; border-radius: 8px; color: #53627a; background: #f8faff; font-size: 12px; line-height: 1.6; }
+.csv-import-report.is-error { border-color: #f1d7d9; color: #a6444e; background: #fffafa; }
+.csv-import-report ul { margin: 6px 0 0; padding-left: 20px; }
 .live-indicator { display: inline-flex; align-items: center; gap: 7px; color: #78869a; font-size: 11px; }
 .live-indicator span { width: 6px; height: 6px; border-radius: 50%; background: #42bf9e; }
 .inquiry-workspace { display: grid; min-height: 435px; grid-template-columns: minmax(310px, 40%) minmax(0, 1fr); }
@@ -217,6 +224,10 @@ h1 { margin-bottom: 7px; font-family: Manrope, sans-serif; font-size: clamp(27px
   .stat-value { margin-top: 8px; font-size: 23px; }
   .stat-foot { font-size: 10px; }
   .workspace-header { min-height: 65px; padding: 12px 14px; }
+  .workspace-header { flex-wrap: wrap; gap: 8px; }
+  .list-tools { gap: 8px; }
+  .csv-import-area { padding: 0 14px; }
+  .csv-import-button { min-height: 33px; padding: 0 9px; font-size: 10px; }
   .live-indicator { font-size: 0; }
   .live-indicator span { width: 8px; height: 8px; }
   .inquiry-workspace { grid-template-columns: minmax(0, 1fr); }

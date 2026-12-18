@@ -38,6 +38,15 @@ export function getInquiries() {
   return request("/inquiries/");
 }
 
+export function importInquiriesCsv(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return request("/inquiries/import-csv", {
+    method: "POST",
+    body: formData,
+  });
+}
+
 export function getInquiry(inquiryId) {
   return request(`/inquiries/${encodeURIComponent(inquiryId)}`);
 }
