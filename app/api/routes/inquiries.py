@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.integrations.llm.groq_client import (
+    GroqAPIError,
+    GroqConfigurationError,
+    GroqResponseError,
+)
 from app.schemas.inquiry import InquiryCreate, InquiryResponse
+from app.services.ai_analysis import InquiryNotFoundError, analyze_inquiry
 from app.services.inquiry import (
     create_inquiry,
     get_inquiries,
@@ -37,3 +43,22 @@ def get_inquiry_endpoint(
             detail="Inquiry not found",
         )
     return inquiry
+
+
+@router.post("/{inquiry_id}/analyze", response_model=InquiryResponse)
+def analyze_inquiry_endpoint(
+    inquiry_id: int,
+    db: Session = Depends(get_db),
+) -> InquiryResponse:
+    try:
+        return analyze_inquiry(db, inquiry_id)
+    except InquiryNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Inquiry not found",
+        ) from None
+    except (GroqAPIError, GroqResponseError, GroqConfigurationError):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI analysis is temporarily unavailable",
+        ) from None
