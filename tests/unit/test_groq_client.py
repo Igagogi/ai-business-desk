@@ -166,9 +166,10 @@ def test_request_contains_russian_prompt_context_and_original_message(
     assert "summary" in system_prompt
     assert "draft_response" in system_prompt
     assert (
-        "Все текстовые значения пиши только на грамотном, естественном и понятном "
-        "русском языке"
-    ) in system_prompt
+        "Значения category, summary и draft_response формируй только на"
+        in system_prompt
+    )
+    assert "русском языке. Не смешивай русский и английский языки" in system_prompt
     assert business_context in user_message
     assert original_message in user_message
     assert "<business_context>" in user_message

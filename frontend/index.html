@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="AI Business Desk — рабочее пространство для обработки клиентских обращений."
+    />
+    <title>AI Business Desk — Обращения</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <script type="module" src="/static/js/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="/" aria-label="AI Business Desk — главная">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <path d="M8 28.5 17 10h6l9 18.5h-6.2L20 16.7l-5.8 11.8H8Z" fill="currentColor" />
+              <path d="M14 24h12" stroke="#51D6C1" stroke-width="3" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-copy"><strong>AI Business</strong><small>DESK</small></span>
+        </a>
+
+        <div class="sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+        <nav class="primary-nav" aria-label="Основная навигация">
+          <button class="nav-link is-active" type="button" data-page="inquiries">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.75A2.75 2.75 0 0 1 7.75 3h8.5A2.75 2.75 0 0 1 19 5.75v8.5A2.75 2.75 0 0 1 16.25 17H10l-5 4v-4.8a2.7 2.7 0 0 1-1-2.1v-8.35Z"/><path d="M8 8h8M8 12h5"/></svg>
+            <span>Обращения</span>
+            <span class="nav-count" id="nav-count">—</span>
+          </button>
+          <button class="nav-link" type="button" data-page="profile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.25V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v13.75H4Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>Профиль компании</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-note">
+          <span class="note-icon" aria-hidden="true">✦</span>
+          <p>AI помогает подготовить ответ.<br /><strong>Решение всегда за вами.</strong></p>
+        </div>
+        <div class="sidebar-footer"><span class="online-dot"></span> Локальное рабочее пространство</div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Открыть меню">
+            <span></span><span></span><span></span>
+          </button>
+          <div class="breadcrumbs"><span>Рабочее пространство</span><span class="crumb-separator">/</span><strong id="breadcrumb-current">Обращения</strong></div>
+          <div class="topbar-right"><span class="topbar-date" id="today-label"></span><span class="user-avatar" aria-label="Оператор">О</span></div>
+        </header>
+
+        <section class="page-section" id="inquiries-page">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-dot"></span> ЦЕНТР ОБРАЩЕНИЙ</div>
+              <h1>Обращения клиентов</h1>
+              <p class="page-subtitle">Все запросы в одном месте. AI подготовит анализ — вы примете решение.</p>
+            </div>
+            <button class="button button-secondary" id="refresh-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 9a6.5 6.5 0 0 1 11-2L20 12M4 12l2.9 5a6.5 6.5 0 0 0 11-2"/></svg>
+              <span>Обновить</span>
+            </button>
+          </div>
+
+          <div class="stats-grid" aria-label="Статистика обращений">
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Всего обращений</span><span class="stat-icon stat-icon-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.75A2.75 2.75 0 0 1 7.75 3h8.5A2.75 2.75 0 0 1 19 5.75v8.5A2.75 2.75 0 0 1 16.25 17H10l-5 4v-4.8a2.7 2.7 0 0 1-1-2.1v-8.35Z"/></svg></span></div>
+              <div class="stat-value" id="stat-total">—</div><div class="stat-foot">В базе обращений</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Ожидают анализа</span><span class="stat-icon stat-icon-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span></div>
+              <div class="stat-value" id="stat-new">—</div><div class="stat-foot">Новые обращения</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Проанализировано</span><span class="stat-icon stat-icon-teal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg></span></div>
+              <div class="stat-value" id="stat-analyzed">—</div><div class="stat-foot">AI-анализ готов</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top"><span class="stat-label">Высокий приоритет</span><span class="stat-icon stat-icon-red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg></span></div>
+              <div class="stat-value" id="stat-high">—</div><div class="stat-foot">Требуют внимания</div>
+            </article>
+          </div>
+
+          <section class="workspace-card">
+            <div class="workspace-header">
+              <div><h2>Входящие обращения</h2><p id="list-caption">Загрузка списка…</p></div>
+              <div class="list-tools"><span class="live-indicator"><span></span> Актуальные данные</span></div>
+            </div>
+            <div class="inquiry-workspace">
+              <div class="inquiry-list-column">
+                <div class="list-column-header"><span>ОБРАЩЕНИЕ</span><span>ПРИОРИТЕТ</span></div>
+                <div class="inquiry-list" id="inquiry-list" aria-live="polite">
+                  <div class="loading-state"><span class="spinner"></span><span>Загружаем обращения</span></div>
+                </div>
+              </div>
+              <section class="detail-panel" id="detail-panel" aria-live="polite">
+                <div class="detail-empty">
+                  <div class="empty-illustration"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="10" width="40" height="44" rx="8"/><path d="M22 24h20M22 32h20M22 40h12"/><circle cx="48" cy="47" r="9"/><path d="m45 47 2 2 4-4"/></svg></div>
+                  <h3>Выберите обращение</h3>
+                  <p>Откройте запрос из списка, чтобы посмотреть детали и запустить AI-анализ.</p>
+                </div>
+              </section>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-section profile-page is-hidden" id="profile-page">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-dot"></span> НАСТРОЙКИ AI</div>
+              <h1>Профиль компании</h1>
+              <p class="page-subtitle">Информация помогает AI готовить точные ответы с учётом вашего бизнеса.</p>
+            </div>
+          </div>
+          <div class="profile-layout">
+            <form class="profile-form" id="profile-form">
+              <div class="form-card">
+                <div class="form-card-heading"><span class="form-section-icon">01</span><div><h2>О компании</h2><p>Базовая информация о вашем бизнесе</p></div></div>
+                <label class="field"><span>Название компании <b>*</b></span><input name="company_name" maxlength="255" required placeholder="Например, Северный ветер" /></label>
+                <label class="field"><span>Описание компании</span><textarea name="description" rows="3" placeholder="Чем занимается компания и чем полезна клиентам"></textarea></label>
+                <label class="field"><span>Сфера деятельности</span><input name="industry" placeholder="Например, интернет-торговля" /></label>
+                <label class="field"><span>Услуги и продукты</span><textarea name="services" rows="3" placeholder="Перечислите основные продукты и услуги"></textarea></label>
+              </div>
+              <div class="form-card">
+                <div class="form-card-heading"><span class="form-section-icon">02</span><div><h2>Условия и общение</h2><p>Факты, которые AI будет учитывать в ответах</p></div></div>
+                <label class="field"><span>Цены и тарифы</span><textarea name="pricing" rows="3" placeholder="Актуальные цены или правила ценообразования"></textarea></label>
+                <label class="field"><span>График работы</span><input name="working_hours" placeholder="Например, ежедневно с 10:00 до 20:00" /></label>
+                <label class="field"><span>Правила и условия</span><textarea name="policies" rows="4" placeholder="Доставка, возвраты, гарантии и другие условия"></textarea></label>
+                <label class="field"><span>Часто задаваемые вопросы</span><textarea name="faq" rows="4" placeholder="Вопросы клиентов и проверенные ответы"></textarea></label>
+                <label class="field"><span>Стиль общения</span><textarea name="communication_style" rows="2" placeholder="Например, доброжелательный, краткий, на «вы»"></textarea></label>
+              </div>
+              <div class="form-actions"><span class="form-message" id="profile-message" role="status"></span><button class="button button-primary" id="save-profile-button" type="submit"><span>Сохранить профиль</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg></button></div>
+            </form>
+            <aside class="profile-aside">
+              <div class="tip-card"><div class="tip-orb">✦</div><h3>Как это работает</h3><p>AI использует данные профиля как источник информации о вашей компании при анализе обращений.</p><div class="tip-divider"></div><p class="tip-note">Заполняйте только подтверждённые сведения. AI не должен обещать клиентам то, чего нет в профиле.</p></div>
+              <div class="privacy-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5.5c0 4.7-3.4 8.2-8 9.5-4.6-1.3-8-4.8-8-9.5V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><div><strong>Под вашим контролем</strong><p>AI предлагает черновики, а решение об ответе всегда принимаете вы.</p></div></div>
+            </aside>
+          </div>
+        </section>
+
+        <footer class="app-footer"><span>AI Business Desk</span><span>Ваш AI-помощник для клиентского сервиса</span></footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
