@@ -1,8 +1,10 @@
 from fastapi import FastAPI
 
+from app.api.routes.inquiries import router as inquiries_router
 from app.core.config import settings
 
 app = FastAPI(title=settings.app_name, debug=settings.debug)
+app.include_router(inquiries_router, prefix="/api/v1/inquiries", tags=["inquiries"])
 
 
 @app.get("/health")
