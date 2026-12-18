@@ -4,6 +4,8 @@ from unittest.mock import Mock
 import pytest
 from sqlalchemy.orm import Session
 
+from app.models.business_profile import BusinessProfile
+from app.models.inquiry import Inquiry
 from app.schemas.ai_analysis import AIAnalysisResult
 from app.services import ai_analysis
 
@@ -11,7 +13,7 @@ from app.services import ai_analysis
 @pytest.fixture
 def analysis_dependencies(
     monkeypatch: pytest.MonkeyPatch,
-) -> tuple[Mock, SimpleNamespace, Mock]:
+) -> tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock]:
     db = Mock(spec=Session)
     inquiry = SimpleNamespace(
         id=42,
@@ -22,7 +24,27 @@ def analysis_dependencies(
         draft_response=None,
         status="new",
     )
-    db.get.return_value = inquiry
+    profile = SimpleNamespace(
+        id=1,
+        company_name="Компания А",
+        description="Описание компании",
+        industry="Розничная торговля",
+        services="Доставка товаров",
+        pricing="Доставка бесплатная",
+        working_hours="Ежедневно с 9 до 18",
+        policies="Возврат в течение 14 дней",
+        faq="Частые вопросы",
+        communication_style="Вежливо и доброжелательно",
+    )
+
+    def get_record(model: type, record_id: int) -> SimpleNamespace | None:
+        if model is Inquiry and record_id == inquiry.id:
+            return inquiry
+        if model is BusinessProfile and record_id == 1:
+            return profile
+        return None
+
+    db.get.side_effect = get_record
     groq_client = Mock()
     groq_client.analyze_inquiry.return_value = AIAnalysisResult(
         category="Доставка",
@@ -32,13 +54,13 @@ def analysis_dependencies(
     )
     groq_client_class = Mock(return_value=groq_client)
     monkeypatch.setattr(ai_analysis, "GroqClient", groq_client_class)
-    return db, inquiry, groq_client
+    return db, inquiry, profile, groq_client, groq_client_class
 
 
 def test_analyze_inquiry_saves_all_fields_and_status(
-    analysis_dependencies: tuple[Mock, SimpleNamespace, Mock],
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, inquiry, _ = analysis_dependencies
+    db, inquiry, _, _, _ = analysis_dependencies
 
     result = ai_analysis.analyze_inquiry(db, inquiry.id)
 
@@ -53,13 +75,10 @@ def test_analyze_inquiry_saves_all_fields_and_status(
 
 
 def test_analyze_inquiry_raises_when_inquiry_is_missing(
-    analysis_dependencies: tuple[Mock, SimpleNamespace, Mock],
-    monkeypatch: pytest.MonkeyPatch,
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, _, groq_client = analysis_dependencies
-    db.get.return_value = None
-    groq_client_class = Mock()
-    monkeypatch.setattr(ai_analysis, "GroqClient", groq_client_class)
+    db, _, _, _, groq_client_class = analysis_dependencies
+    db.get.side_effect = lambda model, record_id: None
 
     with pytest.raises(ai_analysis.InquiryNotFoundError, match="id 42"):
         ai_analysis.analyze_inquiry(db, 42)
@@ -69,9 +88,9 @@ def test_analyze_inquiry_raises_when_inquiry_is_missing(
 
 
 def test_groq_error_does_not_save_analysis(
-    analysis_dependencies: tuple[Mock, SimpleNamespace, Mock],
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, inquiry, groq_client = analysis_dependencies
+    db, inquiry, _, groq_client, _ = analysis_dependencies
     groq_client.analyze_inquiry.side_effect = RuntimeError("Groq failed")
 
     with pytest.raises(RuntimeError, match="Groq failed"):
@@ -87,37 +106,80 @@ def test_groq_error_does_not_save_analysis(
 
 
 def test_commit_error_rolls_back_and_is_reraised(
-    analysis_dependencies: tuple[Mock, SimpleNamespace, Mock],
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, _, _ = analysis_dependencies
+    db, inquiry, _, _, _ = analysis_dependencies
     db.commit.side_effect = RuntimeError("Database commit failed")
 
     with pytest.raises(RuntimeError, match="Database commit failed"):
-        ai_analysis.analyze_inquiry(db, 42)
+        ai_analysis.analyze_inquiry(db, inquiry.id)
 
     db.commit.assert_called_once_with()
     db.rollback.assert_called_once_with()
 
 
-def test_business_context_is_forwarded_to_groq_client(
-    analysis_dependencies: tuple[Mock, SimpleNamespace, Mock],
+def test_business_profile_fields_are_in_business_context(
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, inquiry, groq_client = analysis_dependencies
-    business_context = "Компания оказывает услуги доставки."
+    db, inquiry, _, groq_client, _ = analysis_dependencies
 
-    ai_analysis.analyze_inquiry(db, inquiry.id, business_context)
+    ai_analysis.analyze_inquiry(db, inquiry.id)
 
-    groq_client.analyze_inquiry.assert_called_once_with(
-        inquiry.message,
-        business_context,
+    business_context = groq_client.analyze_inquiry.call_args.args[1]
+    assert "Название компании: Компания А" in business_context
+    assert "Услуги и продукты: Доставка товаров" in business_context
+    assert "Цены и тарифы: Доставка бесплатная" in business_context
+    assert "График работы: Ежедневно с 9 до 18" in business_context
+    assert "Правила и условия: Возврат в течение 14 дней" in business_context
+
+
+def test_missing_business_profile_uses_none_context(
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
+) -> None:
+    db, inquiry, _, groq_client, _ = analysis_dependencies
+    db.get.side_effect = lambda model, record_id: (
+        inquiry if model is Inquiry and record_id == inquiry.id else None
     )
-
-
-def test_original_inquiry_message_is_forwarded_to_groq_client(
-    analysis_dependencies: tuple[Mock, SimpleNamespace, Mock],
-) -> None:
-    db, inquiry, groq_client = analysis_dependencies
 
     ai_analysis.analyze_inquiry(db, inquiry.id)
 
     groq_client.analyze_inquiry.assert_called_once_with(inquiry.message, None)
+
+
+def test_empty_profile_fields_are_excluded_from_context(
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
+) -> None:
+    db, inquiry, profile, groq_client, _ = analysis_dependencies
+    profile.description = None
+    profile.industry = "   "
+    profile.services = "Доставка товаров"
+    profile.pricing = ""
+    profile.working_hours = None
+    profile.policies = "  "
+    profile.faq = None
+    profile.communication_style = ""
+
+    ai_analysis.analyze_inquiry(db, inquiry.id)
+
+    business_context = groq_client.analyze_inquiry.call_args.args[1]
+    assert business_context == (
+        "Название компании: Компания А\nУслуги и продукты: Доставка товаров"
+    )
+    assert "Описание компании" not in business_context
+    assert "Сфера деятельности" not in business_context
+    assert "Цены и тарифы" not in business_context
+    assert "График работы" not in business_context
+    assert "Правила и условия" not in business_context
+
+
+def test_original_message_is_passed_without_changes(
+    analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
+) -> None:
+    db, inquiry, _, groq_client, _ = analysis_dependencies
+    original_message = inquiry.message
+
+    ai_analysis.analyze_inquiry(db, inquiry.id)
+
+    groq_client.analyze_inquiry.assert_called_once()
+    assert groq_client.analyze_inquiry.call_args.args[0] == original_message
+    assert inquiry.message == original_message

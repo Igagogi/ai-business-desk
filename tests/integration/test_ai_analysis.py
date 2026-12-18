@@ -15,6 +15,7 @@ from app.integrations.llm.groq_client import (
     GroqResponseError,
 )
 from app.main import app
+from app.models.business_profile import BusinessProfile
 from app.models.inquiry import Inquiry  # noqa: F401
 from app.schemas.ai_analysis import AIAnalysisResult
 from app.services import ai_analysis as ai_analysis_service
@@ -179,3 +180,45 @@ def test_analyze_inquiry_endpoint_passes_original_message_to_groq(
         saved_inquiry = db.get(Inquiry, inquiry.id)
         assert saved_inquiry is not None
         assert saved_inquiry.message == original_message
+
+
+def test_analyze_inquiry_endpoint_passes_business_profile_context(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inquiry = create_inquiry(db_session_factory)
+    with db_session_factory() as db:
+        db.add(
+            BusinessProfile(
+                id=1,
+                company_name="Компания А",
+                services="Доставка товаров",
+                pricing="Доставка бесплатная",
+                working_hours="Ежедневно с 9 до 18",
+                policies="Возврат в течение 14 дней",
+            )
+        )
+        db.commit()
+
+    analyze_mock = Mock(
+        return_value=AIAnalysisResult(
+            category="Доставка",
+            priority="medium",
+            summary="Вопрос о заказе.",
+            draft_response="Уточните номер заказа.",
+        )
+    )
+    patch_groq_client(monkeypatch, analyze_mock)
+
+    response = client.post(f"/api/v1/inquiries/{inquiry.id}/analyze")
+
+    assert response.status_code == 200
+    analyze_mock.assert_called_once()
+    passed_message, business_context = analyze_mock.call_args.args
+    assert passed_message == inquiry.message
+    assert "Название компании: Компания А" in business_context
+    assert "Услуги и продукты: Доставка товаров" in business_context
+    assert "Цены и тарифы: Доставка бесплатная" in business_context
+    assert "График работы: Ежедневно с 9 до 18" in business_context
+    assert "Правила и условия: Возврат в течение 14 дней" in business_context
