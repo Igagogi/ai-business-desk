@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: sqlite://
+      AIRFLOW_FERNET_KEY: ci-placeholder-fernet-key
+      AIRFLOW_POSTGRES_PASSWORD: ci-placeholder-password
+      AIRFLOW_API_SECRET_KEY: ci-placeholder-api-secret
+      AIRFLOW_JWT_SECRET: ci-placeholder-jwt-secret
+      AIRFLOW_APP_DATABASE_URL: postgresql+psycopg://ci:ci@host.docker.internal:5432/ai_business_desk
+
+    steps:
+      - name: Configure Git for SHA-256
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install project and development dependencies
+        run: uv sync --group dev
+
+      - name: Check code with Ruff
+        run: uv run ruff check .
+
+      - name: Run tests
+        run: uv run python -m pytest
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
