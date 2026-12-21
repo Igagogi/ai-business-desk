@@ -33,3 +33,9 @@ Thumbs.db
 build/
 dist/
 *.egg-info/
+
+# Airflow runtime state, generated settings and imported CSV data
+/airflow/logs/
+/airflow/data/
+/airflow/config/airflow.cfg
+/airflow/config/simple_auth_manager_passwords.json.generated
