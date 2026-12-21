@@ -24,10 +24,11 @@ jobs:
       AIRFLOW_APP_DATABASE_URL: postgresql+psycopg://ci:ci@host.docker.internal:5432/ai_business_desk
 
     steps:
+      - name: Configure Git for SHA-256
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Check out repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v5
