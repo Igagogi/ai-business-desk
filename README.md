@@ -157,11 +157,11 @@ Compose-файл запускает Airflow 3.4.1 с LocalExecutor, отдель
 Перед запуском:
 
 1. Создайте локальный `.env` на основе `.env.example`.
-2. Заполните значения `AIRFLOW_POSTGRES_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY` и `AIRFLOW_JWT_SECRET`.
-3. Установите `AIRFLOW_APP_DATABASE_URL` для подключения контейнеров к базе приложения на Windows-хосте. В отличие от локального `DATABASE_URL`, для Docker используется хост `host.docker.internal`; пароль должен быть URL-кодирован, если содержит специальные символы.
+2. Заполните `AIRFLOW_POSTGRES_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY` и `AIRFLOW_JWT_SECRET` собственными секретами.
+3. Установите `AIRFLOW_APP_DATABASE_URL` для подключения контейнеров к PostgreSQL приложения на Windows-хосте. Используйте `host.docker.internal:5432`; при специальных символах в пароле URL-кодируйте его.
 4. Убедитесь, что PostgreSQL приложения принимает подключение из Docker Desktop.
 
-Запустите сервисы из корня проекта:
+Запустите dev Compose из корня проекта:
 
 ```powershell
 docker compose up --build -d
@@ -176,6 +176,39 @@ docker compose down
 Airflow UI доступен на `http://127.0.0.1:8080/`. DAG создаются приостановленными; включите `import_inquiries_csv` в UI, чтобы он выполнялся по расписанию, либо запустите его вручную. Положите CSV в `airflow/data/incoming/`. В CSV обязательна колонка `message`, а `customer_name` необязательна; поддерживаются UTF-8-sig и разделители запятая или точка с запятой. Максимум — 5 МБ и 1000 строк данных.
 
 При успешной обработке файл попадёт в `airflow/data/archive/`; некорректный CSV — в `airflow/data/failed/`. Ledger сохраняет SHA-256 содержимого и не допускает повторного импорта того же файла, даже если его имя изменилось. Файл, оставшийся во `incoming` после ошибки инфраструктуры или перемещения, проверяется при следующем запуске.
+
+## Production deployment
+
+Production Compose находится в `docker-compose.prod.yaml`. Он использует отдельную PostgreSQL приложения и отдельную PostgreSQL metadata для Airflow. Ни одна база не публикует порт на хост. Production Compose **не использует `host.docker.internal`** для подключения Airflow к PostgreSQL приложения: сервисы подключаются друг к другу по имени `app-db` во внутренней Docker-сети.
+
+Создайте `.env` на основе `.env.example`. Сгенерируйте пароль приложения локально:
+
+```bash
+openssl rand -hex 32
+```
+
+Внесите полученное значение в `APP_POSTGRES_PASSWORD`; не добавляйте его в репозиторий. Также задайте обязательные переменные `APP_POSTGRES_DB`, `APP_POSTGRES_USER`, `AIRFLOW_POSTGRES_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY` и `AIRFLOW_JWT_SECRET`. Укажите свои `GROQ_API_KEY` и `GROQ_MODEL`, если нужен AI-анализ. В production Compose `DEBUG` задаётся как `false`. Пароли, входящие в PostgreSQL URL, должны быть URL-безопасными.
+
+Из корня проекта сначала запустите одноразовую миграцию приложения, затем профиль FastAPI:
+
+```bash
+docker compose -f docker-compose.prod.yaml --profile migration run --build --rm migrate
+docker compose -f docker-compose.prod.yaml --profile app up -d
+```
+
+API публикуется только на loopback, по умолчанию `127.0.0.1:8001`; Nginx на хосте может проксировать к нему запросы. Airflow запускается отдельно и не поднимает FastAPI:
+
+```bash
+docker compose -f docker-compose.prod.yaml --profile airflow up --build -d
+```
+
+По умолчанию Airflow UI доступен на `127.0.0.1:8081`. Его API Server, Scheduler и DAG Processor подключаются к PostgreSQL приложения по имени `app-db`; Airflow metadata хранится в отдельной PostgreSQL. Существующие DAG, логи, конфигурация, плагины и CSV-каталоги сохраняются через bind mounts, базы — через named volumes.
+
+Остановить production-сервисы можно командой:
+
+```bash
+docker compose -f docker-compose.prod.yaml --profile app --profile airflow down
+```
 
 ## Тесты и проверка стиля
 
