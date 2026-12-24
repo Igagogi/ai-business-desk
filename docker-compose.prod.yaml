@@ -75,6 +75,19 @@ services:
     logging: *default-logging
     networks: [app-network]
 
+  xray:
+    image: ghcr.io/xtls/xray-core:26.12.22
+    profiles: [app]
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["run", "-config", "/etc/xray/config.json"]
+    volumes:
+      - ./xray/config.json:/etc/xray/config.json:ro
+    mem_limit: 128m
+    cpus: 0.25
+    logging: *default-logging
+    networks: [llm-proxy-network]
+
   api:
     build:
       context: .
@@ -87,11 +100,15 @@ services:
       DEBUG: "false"
       GROQ_API_KEY: "${GROQ_API_KEY:-}"
       GROQ_MODEL: "${GROQ_MODEL:-}"
+      GROQ_PROXY_URL: "${GROQ_PROXY_URL:-}"
+      GROQ_TLS_VERSION: "${GROQ_TLS_VERSION:-1.2}"
     ports:
       - "${FASTAPI_BIND_ADDRESS:-127.0.0.1}:${FASTAPI_HOST_PORT:-8001}:8000"
     depends_on:
       app-db:
         condition: service_healthy
+      xray:
+        condition: service_started
     healthcheck:
       test:
         [
@@ -107,7 +124,7 @@ services:
     mem_limit: 384m
     cpus: 0.5
     logging: *default-logging
-    networks: [app-network]
+    networks: [app-network, llm-proxy-network]
 
   migrate:
     build:
@@ -221,4 +238,6 @@ volumes:
 
 networks:
   app-network:
+    driver: bridge
+  llm-proxy-network:
     driver: bridge
