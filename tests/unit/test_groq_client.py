@@ -27,6 +27,8 @@ def groq_factory(monkeypatch: pytest.MonkeyPatch) -> Mock:
         SimpleNamespace(
             groq_api_key=SecretStr("test-api-key"),
             groq_model="test-model",
+            groq_proxy_url=None,
+            groq_tls_version="1.2",
         ),
     )
     return sdk_factory
@@ -58,6 +60,104 @@ def test_analyze_inquiry_returns_validated_result(groq_factory: Mock) -> None:
     assert result.summary == expected["summary"]
     assert result.draft_response == expected["draft_response"]
     groq_factory.assert_called_once_with(api_key="test-api-key", max_retries=0)
+    sdk_client.close.assert_called_once_with()
+
+
+def test_proxy_mode_uses_socks5_and_tls_12(
+    groq_factory: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    transport = Mock()
+    httpx_factory = Mock(return_value=transport)
+    monkeypatch.setattr(groq_client.httpx, "Client", httpx_factory)
+    monkeypatch.setattr(
+        groq_client,
+        "settings",
+        SimpleNamespace(
+            groq_api_key=SecretStr("test-api-key"),
+            groq_model="test-model",
+            groq_proxy_url="socks5://127.0.0.1:10808",
+            groq_tls_version="1.2",
+        ),
+    )
+    sdk_client = groq_factory.return_value
+    sdk_client.close.side_effect = transport.close
+    sdk_client.chat.completions.create.return_value = make_completion(
+        json.dumps(
+            {
+                "category": "Оплата",
+                "priority": "low",
+                "summary": "Вопрос об оплате.",
+                "draft_response": "Уточните номер платежа.",
+            },
+            ensure_ascii=False,
+        )
+    )
+
+    result = GroqClient().analyze_inquiry("Вопрос по оплате")
+
+    assert isinstance(result, AIAnalysisResult)
+    httpx_factory.assert_called_once()
+    httpx_kwargs = httpx_factory.call_args.kwargs
+    assert httpx_kwargs["proxy"] == "socks5://127.0.0.1:10808"
+    assert httpx_kwargs["timeout"] == 30.0
+    assert httpx_kwargs["verify"].minimum_version == groq_client.ssl.TLSVersion.TLSv1_2
+    assert httpx_kwargs["verify"].maximum_version == groq_client.ssl.TLSVersion.TLSv1_2
+    groq_factory.assert_called_once_with(
+        api_key="test-api-key",
+        max_retries=0,
+        http_client=transport,
+    )
+    sdk_client.close.assert_called_once_with()
+    transport.close.assert_called_once_with()
+
+
+def test_unsupported_proxy_tls_version_raises_configuration_error(
+    groq_factory: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        groq_client,
+        "settings",
+        SimpleNamespace(
+            groq_api_key=SecretStr("test-api-key"),
+            groq_model="test-model",
+            groq_proxy_url="socks5://127.0.0.1:10808",
+            groq_tls_version="1.3",
+        ),
+    )
+
+    with pytest.raises(GroqConfigurationError, match="GROQ_TLS_VERSION"):
+        GroqClient()
+
+    groq_factory.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "proxy_url",
+    ["127.0.0.1:10808", "socks5://:10808"],
+    ids=["missing-scheme", "missing-hostname"],
+)
+def test_invalid_proxy_url_raises_configuration_error_before_sdk_creation(
+    proxy_url: str,
+    groq_factory: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        groq_client,
+        "settings",
+        SimpleNamespace(
+            groq_api_key=SecretStr("test-api-key"),
+            groq_model="test-model",
+            groq_proxy_url=proxy_url,
+            groq_tls_version="1.2",
+        ),
+    )
+
+    with pytest.raises(GroqConfigurationError, match="GROQ_PROXY_URL"):
+        GroqClient()
+
+    groq_factory.assert_not_called()
 
 
 def test_missing_api_key_raises_configuration_error(
@@ -103,6 +203,7 @@ def test_groq_error_is_wrapped_as_api_error(groq_factory: Mock) -> None:
         GroqClient().analyze_inquiry("Текст обращения")
 
     assert isinstance(exc_info.value.__cause__, GroqError)
+    sdk_client.close.assert_called_once_with()
 
 
 def test_empty_response_raises_response_error(groq_factory: Mock) -> None:
