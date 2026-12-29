@@ -9,10 +9,10 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.integrations.llm.groq_client import (
-    GroqAPIError,
-    GroqConfigurationError,
-    GroqResponseError,
+from app.integrations.llm.cloudru_client import (
+    AIAPIError,
+    AIConfigurationError,
+    AIResponseError,
 )
 from app.schemas.csv_import import CSVImportResponse
 from app.schemas.inquiry import InquiryCreate, InquiryResponse
@@ -103,7 +103,7 @@ def analyze_inquiry_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Inquiry not found",
         ) from None
-    except (GroqAPIError, GroqResponseError, GroqConfigurationError):
+    except (AIAPIError, AIResponseError, AIConfigurationError):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI analysis is temporarily unavailable",

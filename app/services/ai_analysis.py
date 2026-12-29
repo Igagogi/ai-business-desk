@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.integrations.llm.groq_client import GroqClient
+from app.integrations.llm.cloudru_client import CloudRuClient
 from app.models.business_profile import BusinessProfile
 from app.models.inquiry import Inquiry
 from app.schemas.ai_analysis import AIAnalysisResult
@@ -44,10 +44,14 @@ def analyze_inquiry(
 
     business_profile = db.get(BusinessProfile, 1)
     business_context = _build_business_context(business_profile)
-    analysis: AIAnalysisResult = GroqClient().analyze_inquiry(
-        inquiry.message,
-        business_context,
-    )
+    client = CloudRuClient()
+    try:
+        analysis: AIAnalysisResult = client.analyze_inquiry(
+            inquiry.message,
+            business_context,
+        )
+    finally:
+        client.close()
 
     try:
         inquiry.category = analysis.category

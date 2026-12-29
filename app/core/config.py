@@ -8,10 +8,9 @@ class Settings(BaseSettings):
     app_name: str = "AI Business Desk"
     debug: bool = False
     database_url: str
-    groq_api_key: SecretStr | None = None
-    groq_model: str | None = None
-    groq_proxy_url: str | None = None
-    groq_tls_version: str = "1.2"
+    cloudru_api_key: SecretStr | None = None
+    cloudru_model: str = "GigaChat/GigaChat-4-708B-A41"
+    cloudru_base_url: str = "https://foundation-models.api.cloud.ru/v1"
 
     model_config = SettingsConfigDict(
         env_file=".env",

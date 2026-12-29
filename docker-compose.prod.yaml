@@ -98,17 +98,11 @@ services:
     environment:
       <<: *app-database-url
       DEBUG: "false"
-      GROQ_API_KEY: "${GROQ_API_KEY:-}"
-      GROQ_MODEL: "${GROQ_MODEL:-}"
-      GROQ_PROXY_URL: "${GROQ_PROXY_URL:-}"
-      GROQ_TLS_VERSION: "${GROQ_TLS_VERSION:-1.2}"
     ports:
       - "${FASTAPI_BIND_ADDRESS:-127.0.0.1}:${FASTAPI_HOST_PORT:-8001}:8000"
     depends_on:
       app-db:
         condition: service_healthy
-      xray:
-        condition: service_started
     healthcheck:
       test:
         [
@@ -124,7 +118,7 @@ services:
     mem_limit: 384m
     cpus: 0.5
     logging: *default-logging
-    networks: [app-network, llm-proxy-network]
+    networks: [app-network]
 
   migrate:
     build:

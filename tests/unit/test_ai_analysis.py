@@ -4,6 +4,11 @@ from unittest.mock import Mock
 import pytest
 from sqlalchemy.orm import Session
 
+from app.integrations.llm.cloudru_client import (
+    AIAPIError,
+    AIConfigurationError,
+    AIResponseError,
+)
 from app.models.business_profile import BusinessProfile
 from app.models.inquiry import Inquiry
 from app.schemas.ai_analysis import AIAnalysisResult
@@ -45,16 +50,16 @@ def analysis_dependencies(
         return None
 
     db.get.side_effect = get_record
-    groq_client = Mock()
-    groq_client.analyze_inquiry.return_value = AIAnalysisResult(
+    cloudru_client = Mock()
+    cloudru_client.analyze_inquiry.return_value = AIAnalysisResult(
         category="Доставка",
         priority="medium",
         summary="Клиент спрашивает о статусе заказа.",
         draft_response="Уточните номер заказа.",
     )
-    groq_client_class = Mock(return_value=groq_client)
-    monkeypatch.setattr(ai_analysis, "GroqClient", groq_client_class)
-    return db, inquiry, profile, groq_client, groq_client_class
+    cloudru_client_class = Mock(return_value=cloudru_client)
+    monkeypatch.setattr(ai_analysis, "CloudRuClient", cloudru_client_class)
+    return db, inquiry, profile, cloudru_client, cloudru_client_class
 
 
 def test_analyze_inquiry_saves_all_fields_and_status(
@@ -72,30 +77,43 @@ def test_analyze_inquiry_saves_all_fields_and_status(
     assert inquiry.status == "analyzed"
     db.commit.assert_called_once_with()
     db.rollback.assert_not_called()
+    analysis_dependencies[3].close.assert_called_once_with()
 
 
 def test_analyze_inquiry_raises_when_inquiry_is_missing(
     analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, _, _, _, groq_client_class = analysis_dependencies
+    db, _, _, _, cloudru_client_class = analysis_dependencies
     db.get.side_effect = lambda model, record_id: None
 
     with pytest.raises(ai_analysis.InquiryNotFoundError, match="id 42"):
         ai_analysis.analyze_inquiry(db, 42)
 
-    groq_client_class.assert_not_called()
+    cloudru_client_class.assert_not_called()
     db.commit.assert_not_called()
 
 
-def test_groq_error_does_not_save_analysis(
+@pytest.mark.parametrize(
+    ("client_error", "expected_error"),
+    [
+        (AIAPIError("private API details"), AIAPIError),
+        (AIConfigurationError("private configuration details"), AIConfigurationError),
+        (AIResponseError("private response details"), AIResponseError),
+    ],
+)
+def test_cloudru_error_does_not_save_analysis_and_closes_client(
     analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
+    client_error: Exception,
+    expected_error: type[RuntimeError],
 ) -> None:
-    db, inquiry, _, groq_client, _ = analysis_dependencies
-    groq_client.analyze_inquiry.side_effect = RuntimeError("Groq failed")
+    db, inquiry, _, cloudru_client, _ = analysis_dependencies
+    cloudru_client.analyze_inquiry.side_effect = client_error
 
-    with pytest.raises(RuntimeError, match="Groq failed"):
+    with pytest.raises(expected_error) as exc_info:
         ai_analysis.analyze_inquiry(db, inquiry.id)
 
+    assert exc_info.value is client_error
+    cloudru_client.close.assert_called_once_with()
     assert inquiry.category is None
     assert inquiry.priority is None
     assert inquiry.summary is None
@@ -121,11 +139,11 @@ def test_commit_error_rolls_back_and_is_reraised(
 def test_business_profile_fields_are_in_business_context(
     analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, inquiry, _, groq_client, _ = analysis_dependencies
+    db, inquiry, _, cloudru_client, _ = analysis_dependencies
 
     ai_analysis.analyze_inquiry(db, inquiry.id)
 
-    business_context = groq_client.analyze_inquiry.call_args.args[1]
+    business_context = cloudru_client.analyze_inquiry.call_args.args[1]
     assert "Название компании: Компания А" in business_context
     assert "Услуги и продукты: Доставка товаров" in business_context
     assert "Цены и тарифы: Доставка бесплатная" in business_context
@@ -136,20 +154,20 @@ def test_business_profile_fields_are_in_business_context(
 def test_missing_business_profile_uses_none_context(
     analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, inquiry, _, groq_client, _ = analysis_dependencies
+    db, inquiry, _, cloudru_client, _ = analysis_dependencies
     db.get.side_effect = lambda model, record_id: (
         inquiry if model is Inquiry and record_id == inquiry.id else None
     )
 
     ai_analysis.analyze_inquiry(db, inquiry.id)
 
-    groq_client.analyze_inquiry.assert_called_once_with(inquiry.message, None)
+    cloudru_client.analyze_inquiry.assert_called_once_with(inquiry.message, None)
 
 
 def test_empty_profile_fields_are_excluded_from_context(
     analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, inquiry, profile, groq_client, _ = analysis_dependencies
+    db, inquiry, profile, cloudru_client, _ = analysis_dependencies
     profile.description = None
     profile.industry = "   "
     profile.services = "Доставка товаров"
@@ -161,7 +179,7 @@ def test_empty_profile_fields_are_excluded_from_context(
 
     ai_analysis.analyze_inquiry(db, inquiry.id)
 
-    business_context = groq_client.analyze_inquiry.call_args.args[1]
+    business_context = cloudru_client.analyze_inquiry.call_args.args[1]
     assert business_context == (
         "Название компании: Компания А\nУслуги и продукты: Доставка товаров"
     )
@@ -175,11 +193,11 @@ def test_empty_profile_fields_are_excluded_from_context(
 def test_original_message_is_passed_without_changes(
     analysis_dependencies: tuple[Mock, SimpleNamespace, SimpleNamespace, Mock, Mock],
 ) -> None:
-    db, inquiry, _, groq_client, _ = analysis_dependencies
+    db, inquiry, _, cloudru_client, _ = analysis_dependencies
     original_message = inquiry.message
 
     ai_analysis.analyze_inquiry(db, inquiry.id)
 
-    groq_client.analyze_inquiry.assert_called_once()
-    assert groq_client.analyze_inquiry.call_args.args[0] == original_message
+    cloudru_client.analyze_inquiry.assert_called_once()
+    assert cloudru_client.analyze_inquiry.call_args.args[0] == original_message
     assert inquiry.message == original_message

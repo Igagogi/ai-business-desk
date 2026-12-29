@@ -9,10 +9,10 @@ from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
 from app.db.session import get_db
-from app.integrations.llm.groq_client import (
-    GroqAPIError,
-    GroqConfigurationError,
-    GroqResponseError,
+from app.integrations.llm.cloudru_client import (
+    AIAPIError,
+    AIConfigurationError,
+    AIResponseError,
 )
 from app.main import app
 from app.models.business_profile import BusinessProfile
@@ -70,15 +70,15 @@ def create_inquiry(session_factory: sessionmaker[Session]) -> Inquiry:
         return inquiry
 
 
-def patch_groq_client(
+def patch_cloudru_client(
     monkeypatch: pytest.MonkeyPatch,
     analyze_mock: Mock,
 ) -> Mock:
-    groq_client = Mock()
-    groq_client.analyze_inquiry = analyze_mock
-    groq_client_factory = Mock(return_value=groq_client)
-    monkeypatch.setattr(ai_analysis_service, "GroqClient", groq_client_factory)
-    return groq_client_factory
+    cloudru_client = Mock()
+    cloudru_client.analyze_inquiry = analyze_mock
+    cloudru_client_factory = Mock(return_value=cloudru_client)
+    monkeypatch.setattr(ai_analysis_service, "CloudRuClient", cloudru_client_factory)
+    return cloudru_client_factory
 
 
 def test_analyze_inquiry_endpoint_returns_saved_analysis(
@@ -95,7 +95,7 @@ def test_analyze_inquiry_endpoint_returns_saved_analysis(
         draft_response="Уточните номер заказа.",
     )
     analyze_mock = Mock(return_value=result)
-    patch_groq_client(monkeypatch, analyze_mock)
+    patch_cloudru_client(monkeypatch, analyze_mock)
 
     response = client.post(f"/api/v1/inquiries/{inquiry.id}/analyze")
 
@@ -120,25 +120,25 @@ def test_analyze_inquiry_endpoint_returns_404_for_missing_inquiry(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    groq_client_factory = patch_groq_client(monkeypatch, Mock())
+    cloudru_client_factory = patch_cloudru_client(monkeypatch, Mock())
 
     response = client.post("/api/v1/inquiries/999/analyze")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Inquiry not found"
-    groq_client_factory.assert_not_called()
+    cloudru_client_factory.assert_not_called()
 
 
 @pytest.mark.parametrize(
     "service_error",
     [
-        GroqAPIError("private API details"),
-        GroqResponseError("private model response details"),
-        GroqConfigurationError("private configuration details"),
+        AIAPIError("private API details"),
+        AIResponseError("private model response details"),
+        AIConfigurationError("private configuration details"),
     ],
-    ids=["groq-api-error", "invalid-model-response", "groq-configuration-error"],
+    ids=["cloudru-api-error", "invalid-model-response", "cloudru-configuration-error"],
 )
-def test_analyze_inquiry_endpoint_returns_503_for_groq_errors(
+def test_analyze_inquiry_endpoint_returns_503_for_cloudru_errors(
     client: TestClient,
     db_session_factory: sessionmaker[Session],
     monkeypatch: pytest.MonkeyPatch,
@@ -146,7 +146,7 @@ def test_analyze_inquiry_endpoint_returns_503_for_groq_errors(
 ) -> None:
     inquiry = create_inquiry(db_session_factory)
     analyze_mock = Mock(side_effect=service_error)
-    patch_groq_client(monkeypatch, analyze_mock)
+    patch_cloudru_client(monkeypatch, analyze_mock)
 
     response = client.post(f"/api/v1/inquiries/{inquiry.id}/analyze")
 
@@ -155,7 +155,7 @@ def test_analyze_inquiry_endpoint_returns_503_for_groq_errors(
     assert "private" not in response.text
 
 
-def test_analyze_inquiry_endpoint_passes_original_message_to_groq(
+def test_analyze_inquiry_endpoint_passes_original_message_to_cloudru(
     client: TestClient,
     db_session_factory: sessionmaker[Session],
     monkeypatch: pytest.MonkeyPatch,
@@ -170,7 +170,7 @@ def test_analyze_inquiry_endpoint_passes_original_message_to_groq(
             draft_response="Уточните детали обращения.",
         )
     )
-    patch_groq_client(monkeypatch, analyze_mock)
+    patch_cloudru_client(monkeypatch, analyze_mock)
 
     response = client.post(f"/api/v1/inquiries/{inquiry.id}/analyze")
 
@@ -209,7 +209,7 @@ def test_analyze_inquiry_endpoint_passes_business_profile_context(
             draft_response="Уточните номер заказа.",
         )
     )
-    patch_groq_client(monkeypatch, analyze_mock)
+    patch_cloudru_client(monkeypatch, analyze_mock)
 
     response = client.post(f"/api/v1/inquiries/{inquiry.id}/analyze")
 

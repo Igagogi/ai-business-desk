@@ -45,7 +45,8 @@ AI формирует только черновик ответа. Сотрудн
 -   **SQLAlchemy 2.x** --- работа с базой данных.
 -   **PostgreSQL** --- хранение данных приложения.
 -   **Alembic** --- миграции базы данных.
--   **Groq API** --- получение AI-анализа.
+-   **Cloud.ru Foundation Models** --- AI-анализ через OpenAI-compatible API.
+-   **OpenAI Python SDK** --- клиент для обращения к Cloud.ru API.
 -   **Apache Airflow** --- запуск импорта CSV по расписанию.
 -   **Docker Compose** --- запуск сервисов в контейнерах.
 -   **Nginx и HTTPS** --- настройка доступа к production-сайту.
@@ -61,7 +62,7 @@ app/
   api/routes/       HTTP-маршруты
   core/             настройки приложения
   db/               подключение и сессии базы данных
-  integrations/     интеграции, в том числе Groq
+  integrations/     интеграции с AI-провайдером
   models/           модели базы данных
   schemas/          схемы Pydantic
   services/         основная логика приложения
@@ -75,10 +76,16 @@ tests/              тесты
 Упрощённо обработка обращения выглядит так:
 
 ``` text
-Веб-интерфейс → FastAPI → Service → PostgreSQL
-                              ↓
-                           Groq API
+Веб-интерфейс → FastAPI API → Service анализа обращений → CloudRuClient
+                                      ↓                         ↓
+                                 PostgreSQL       OpenAI-compatible SDK
+                                                               ↓
+                                                Cloud.ru Foundation Models
 ```
+
+Для AI-анализа используется модель `GigaChat/GigaChat-4-708B-A41`.
+Клиент передаёт запрос в формате Structured Output `json_schema`, а ответ
+дополнительно проверяется существующей Pydantic-схемой `AIAnalysisResult`.
 
 ## Основные API endpoints
 
@@ -115,7 +122,7 @@ tests/              тесты
 
 -   Python 3.13;
 -   PostgreSQL;
--   API-ключ Groq для использования AI-анализа.
+-   API-ключ Cloud.ru для использования AI-анализа.
 
 ### 1. Скачать проект и создать виртуальное окружение
 
@@ -139,8 +146,14 @@ python -m pip install pytest pytest-asyncio httpx httpx2 ruff
 Copy-Item .env.example .env
 ```
 
-В `.env` укажите параметры подключения к своей PostgreSQL и ключ Groq
-(`GROQ_API_KEY`). Не публикуйте `.env` и секретные ключи в Git.
+В `.env` укажите параметры подключения к своей PostgreSQL и настройки
+Cloud.ru:
+
+-   `CLOUDRU_API_KEY` --- API-ключ Cloud.ru;
+-   `CLOUDRU_MODEL` --- `GigaChat/GigaChat-4-708B-A41`;
+-   `CLOUDRU_BASE_URL` --- `https://foundation-models.api.cloud.ru/v1`.
+
+Не публикуйте `.env` и секретные ключи в Git.
 
 Создайте базу данных приложения, если её ещё нет:
 
