@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -33,6 +35,7 @@ from app.services.inquiry import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.post("/", response_model=InquiryResponse, status_code=status.HTTP_201_CREATED)
@@ -103,7 +106,14 @@ def analyze_inquiry_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Inquiry not found",
         ) from None
-    except (AIAPIError, AIResponseError, AIConfigurationError):
+    except (AIAPIError, AIResponseError, AIConfigurationError) as exc:
+        api_error = exc.__cause__
+        logger.exception(
+            "AI analysis failed: type=%s status_code=%s request_id=%s",
+            type(exc).__name__,
+            getattr(api_error, "status_code", None),
+            getattr(api_error, "request_id", None),
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI analysis is temporarily unavailable",

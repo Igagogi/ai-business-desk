@@ -155,6 +155,32 @@ def test_analyze_inquiry_endpoint_returns_503_for_cloudru_errors(
     assert "private" not in response.text
 
 
+def test_analyze_inquiry_endpoint_logs_api_diagnostics_and_returns_503(
+    client: TestClient,
+    db_session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    inquiry = create_inquiry(db_session_factory)
+    api_error = RuntimeError("upstream failure")
+    api_error.status_code = 502  # type: ignore[attr-defined]
+    api_error.request_id = "request-123"  # type: ignore[attr-defined]
+    service_error = AIAPIError("Cloud.ru API request failed.")
+    service_error.__cause__ = api_error
+    patch_cloudru_client(monkeypatch, Mock(side_effect=service_error))
+
+    response = client.post(f"/api/v1/inquiries/{inquiry.id}/analyze")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "AI analysis is temporarily unavailable"
+    assert (
+        "AI analysis failed: type=AIAPIError status_code=502 "
+        "request_id=request-123"
+    ) in caplog.text
+    assert "upstream failure" in caplog.text
+    assert "request-123" not in response.text
+
+
 def test_analyze_inquiry_endpoint_passes_original_message_to_cloudru(
     client: TestClient,
     db_session_factory: sessionmaker[Session],
