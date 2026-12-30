@@ -98,6 +98,9 @@ services:
     environment:
       <<: *app-database-url
       DEBUG: "false"
+      CLOUDRU_API_KEY: "${CLOUDRU_API_KEY:?Set CLOUDRU_API_KEY in .env}"
+      CLOUDRU_MODEL: "${CLOUDRU_MODEL:-GigaChat/GigaChat-4-708B-A41}"
+      CLOUDRU_BASE_URL: "${CLOUDRU_BASE_URL:-https://foundation-models.api.cloud.ru/v1}"
     ports:
       - "${FASTAPI_BIND_ADDRESS:-127.0.0.1}:${FASTAPI_HOST_PORT:-8001}:8000"
     depends_on:
