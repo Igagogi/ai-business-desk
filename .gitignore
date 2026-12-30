@@ -41,5 +41,4 @@ dist/
 /airflow/config/simple_auth_manager_passwords.json.generated
 
 # Production server secrets and local backups
-/xray/
 /docker-compose.prod.yaml.bak

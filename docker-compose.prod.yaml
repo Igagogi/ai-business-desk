@@ -75,19 +75,6 @@ services:
     logging: *default-logging
     networks: [app-network]
 
-  xray:
-    image: ghcr.io/xtls/xray-core:26.12.22
-    profiles: [app]
-    restart: unless-stopped
-    user: "1000:1000"
-    command: ["run", "-config", "/etc/xray/config.json"]
-    volumes:
-      - ./xray/config.json:/etc/xray/config.json:ro
-    mem_limit: 128m
-    cpus: 0.25
-    logging: *default-logging
-    networks: [llm-proxy-network]
-
   api:
     build:
       context: .
@@ -235,6 +222,4 @@ volumes:
 
 networks:
   app-network:
-    driver: bridge
-  llm-proxy-network:
     driver: bridge
